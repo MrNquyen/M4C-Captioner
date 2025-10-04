@@ -177,9 +177,9 @@ class Checkpoint:
 
     def _torch_load(self, file):
         if "cuda" in str(self.device):
-            return torch.load(file, map_location=self.device)
+            return torch.load(file, map_location=self.device, weights_only=False)
         else:
-            return torch.load(file, map_location=lambda storage, loc: storage)
+            return torch.load(file, map_location=lambda storage, loc: storage, weights_only=False)
 
     def _get_vcs_fields(self):
         """Returns a dict with git fields of the current repository

@@ -3,6 +3,7 @@ import os
 
 import torch
 import tqdm
+from icecream import ic
 
 from pythia.common.sample import Sample
 from pythia.datasets.base_dataset import BaseDataset
@@ -42,7 +43,7 @@ class VQA2Dataset(BaseDataset):
 
             all_image_feature_dirs = self.config.image_features[dataset_type]
             curr_image_features_dir = all_image_feature_dirs[imdb_file_index]
-            curr_image_features_dir = curr_image_features_dir.split(",")
+            curr_image_features_dir = curr_image_features_dir.split(", ")
             curr_image_features_dir = self._get_absolute_path(curr_image_features_dir)
 
             self.features_db = FeaturesDataset(

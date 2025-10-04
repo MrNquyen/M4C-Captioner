@@ -4,10 +4,11 @@ import pickle
 
 import torch
 from torch import nn
+from icecream import ic
 
 from pythia.modules.layers import Identity
 from pythia.utils.general import get_pythia_root
-
+from pythia.utils.general import load_npy
 
 class ImageEncoder(nn.Module):
     def __init__(self, encoder_type, in_dim, **kwargs):
@@ -36,17 +37,30 @@ class FinetuneFasterRcnnFpnFc7(nn.Module):
 
         if not os.path.isabs(weights_file):
             weights_file = os.path.join(model_data_dir, weights_file)
-        if not os.path.isabs(bias_file):
+        if bias_file!=None and not os.path.isabs(bias_file):
             bias_file = os.path.join(model_data_dir, bias_file)
-        with open(weights_file, "rb") as w:
-            weights = pickle.load(w)
-        with open(bias_file, "rb") as b:
-            bias = pickle.load(b)
-        out_dim = bias.shape[0]
 
-        self.lc = nn.Linear(in_dim, out_dim)
-        self.lc.weight.data.copy_(torch.from_numpy(weights))
-        self.lc.bias.data.copy_(torch.from_numpy(bias))
+        weights = load_npy(weights_file)
+        bias = None
+        if bias_file != None:
+            bias = load_npy(bias_file)
+        if type(weights)==dict and "reg_module" in weights.keys():
+            weights = weights["reg_module"]
+        out_dim = weights.shape[0]
+
+        if isinstance(weights, torch.Tensor):
+            weights = weights.detach().cpu().numpy()
+        if isinstance(bias, torch.Tensor):
+            bias = bias.detach().cpu().numpy()
+
+        if bias_file != None:
+            self.lc = nn.Linear(in_dim, out_dim)
+            # self.lc.bias.data.copy_(torch.from_numpy(bias))
+            self.lc.bias.data.copy_(torch.tensor(bias, dtype=self.lc.bias.dtype))
+        else:
+            self.lc = nn.Linear(in_dim, out_dim, bias=False)
+        # self.lc.weight.data.copy_(torch.from_numpy(weights))
+        self.lc.weight.data.copy_(torch.tensor(weights, dtype=self.lc.weight.dtype))
         self.out_dim = out_dim
 
     def forward(self, image):

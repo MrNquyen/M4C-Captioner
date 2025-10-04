@@ -4,6 +4,7 @@ import math
 import torch
 from torch import nn
 import torch.nn.functional as F
+from icecream import ic
 
 from pytorch_transformers.modeling_bert import (
     BertLayerNorm, BertEmbeddings, BertEncoder, BertConfig,
@@ -72,9 +73,9 @@ class M4C(BaseModel):
         # object appearance feature: Faster R-CNN
         self.obj_faster_rcnn_fc7 = ImageEncoder(
             encoder_type='finetune_faster_rcnn_fpn_fc7',
-            in_dim=2048,
-            weights_file='detectron/fc6/fc7_w.pkl',
-            bias_file='detectron/fc6/fc7_b.pkl',
+            in_dim=1024,
+            weights_file='detectron/fc7_weight.npy',
+            bias_file='detectron/fc7_bias.npy',
             model_data_dir=self.config["model_data_dir"]
         )
         # apply smaller lr to pretrained Faster R-CNN fc7
@@ -115,9 +116,9 @@ class M4C(BaseModel):
         # OCR appearance feature: Faster R-CNN
         self.ocr_faster_rcnn_fc7 = ImageEncoder(
             encoder_type='finetune_faster_rcnn_fpn_fc7',
-            in_dim=2048,
-            weights_file='detectron/fc6/fc7_w.pkl',
-            bias_file='detectron/fc6/fc7_b.pkl',
+            in_dim=256,
+            weights_file='detectron/swin_w.npy',
+            bias_file=None,
             model_data_dir=self.config["model_data_dir"]
         )
         self.finetune_modules.append({
@@ -153,9 +154,11 @@ class M4C(BaseModel):
 
         # fixed answer vocabulary scores
         num_choices = registry.get(self._datasets[0] + "_num_final_outputs")
+        ic(num_choices)
         # remove the OCR copying dimensions in LoRRA's classifier output
         # (OCR copying will be handled separately)
         num_choices -= self.config.classifier.ocr_max_num
+        ic(num_choices)
         self.classifier = ClassifierLayer(
             self.config["classifier"]["type"],
             in_dim=self.mmt_config.hidden_size,
@@ -389,10 +392,10 @@ class MMT(BertPreTrainedModel):
         # fixed_ans_emb is an embedding lookup table for each fixed vocabulary
         dec_emb = self.prev_pred_embeddings(fixed_ans_emb, ocr_emb, prev_inds)
 
-        # a zero mask for decoding steps, so the encoding steps elements can't
-        # attend to decoding steps.
-        # A triangular causal mask will be filled for the decoding steps
-        # later in extended_attention_mask
+            # a zero mask for decoding steps, so the encoding steps elements can't
+            # attend to decoding steps.
+            # A triangular causal mask will be filled for the decoding steps
+            # later in extended_attention_mask
         dec_mask = torch.zeros(
             dec_emb.size(0),
             dec_emb.size(1),

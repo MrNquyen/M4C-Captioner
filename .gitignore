@@ -26,3 +26,7 @@ eggs/
 .vscode/*
 *.so
 *-checkpoint.ipynb
+.github
+.circleci
+tests
+
